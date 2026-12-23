@@ -1,6 +1,6 @@
 import { ExtraType } from '@prisma/client';
 import { prisma } from '../config/db';
-import { cacheRecentBall, publishMatchEvent } from '../config/redis';
+import { cacheRecentBall, clearCachedBalls, publishMatchEvent } from '../config/redis';
 import { BallDto } from '../types';
 import { buildMatchFactSheet, generateBallCommentary, generateInningsSummary } from './ai';
 import { computeScorecard } from './cricketMath';
@@ -106,6 +106,7 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
         // Loop forever for the always-live demo match: clear old deliveries & reset to innings 1
         await prisma.ball.deleteMany({ where: { matchId: 'demo' } });
         await prisma.prediction.deleteMany({ where: { matchId: 'demo' } });
+        await clearCachedBalls('demo');
         match = await prisma.match.update({
           where: { id: 'demo' },
           data: { currentInnings: 1, status: 'live' },

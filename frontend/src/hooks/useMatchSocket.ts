@@ -37,6 +37,7 @@ export function useMatchSocket(matchId: string) {
   const retryRef = useRef(0);
   const wsRef = useRef<WebSocket | null>(null);
   const unmountedRef = useRef(false);
+  const matchRef = useRef<MatchSummary | null>(null);
 
   // Save snapshot for PWA offline resilience
   const persistSnapshot = (nextMatch: MatchSummary | null, nextScorecard: Scorecard, nextBalls: BallEvent[], seq: number) => {
@@ -83,6 +84,7 @@ export function useMatchSocket(matchId: string) {
 
         const current = matches.find((m) => m.id === matchId) ?? matches[0] ?? null;
         if (current) {
+          matchRef.current = current;
           setMatch(current);
           setScorecard(current.scorecard);
         }
@@ -129,7 +131,7 @@ export function useMatchSocket(matchId: string) {
             );
             setBalls((prev) => {
               const next = [...prev.filter((b) => b.seq !== event.seq), event].slice(-120);
-              persistSnapshot(match, event.scorecard, next, event.seq);
+              persistSnapshot(matchRef.current, event.scorecard, next, event.seq);
               return next;
             });
           } else if (event.type === 'commentary') {

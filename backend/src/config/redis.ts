@@ -107,3 +107,8 @@ export async function getCachedBallsSince(matchId: string, sinceSeq: number): Pr
 
   return redisCache.zrangebyscore(key, sinceSeq + 1, '+inf');
 }
+
+export async function clearCachedBalls(matchId: string): Promise<void> {
+  if (!redisReady) return;
+  await redisCache.del(`krikbuzz:balls:${matchId}`);
+}
