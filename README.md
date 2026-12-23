@@ -64,7 +64,7 @@ pnpm test
 - [x] **Day 1:** Two-folder `pnpm` TypeScript setup (`backend/` + `frontend/`), PostgreSQL Prisma schema, JWT Bearer auth (`signup`, `login`, `requireAuth`, `requireAdmin`), `/api/health`, cricket math engine & unit tests
 - [x] **Day 2:** Always-live `demo` ball simulator, `/api/matches`, `/api/matches/:id/balls?since=<seq>`, `/api/matches/:id/simulate` (admin), native `ws` hub with gapless replay & Redis Pub/Sub (`G1`)
 - [x] **Day 3:** Over predictions (`0-5`, `6-10`, `11+`), lock & auto-scoring (`10`/`3`/`0`), live leaderboard, rate-limited (`5/10s`) & moderated (`422`) fan chat
-- [ ] **Day 4:** Non-blocking AI commentary, grounded "Ask the Match" Q&A, innings summary (`G2`)
+- [x] **Day 4:** Non-blocking AI commentary (`M6a`), grounded "Ask the Match" Q&A (`M6b`), AI chat moderation, and 3-highlight innings summary (`G2`)
 - [ ] **Day 5:** Mobile-first `shadcn/ui` broadcast UI, auto-reconnect WS client, Voice "Ask the Match", PWA offline scorecard
 - [ ] **Day 6:** Cloud deployment, 50-client WS load test, full contract verification
 

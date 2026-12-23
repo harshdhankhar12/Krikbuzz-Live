@@ -2,6 +2,7 @@ import { ExtraType } from '@prisma/client';
 import { prisma } from '../config/db';
 import { cacheRecentBall, publishMatchEvent } from '../config/redis';
 import { BallDto } from '../types';
+import { buildMatchFactSheet, generateBallCommentary, generateInningsSummary } from './ai';
 import { computeScorecard } from './cricketMath';
 import { scoreOverPredictions } from './predictions';
 
@@ -166,6 +167,41 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
     const overCompleted = (created.isLegal && updatedScorecard.legalBalls % 6 === 0) || updatedScorecard.wickets >= 10;
     if (overCompleted) {
       await scoreOverPredictions(matchId, innings, over);
+    }
+
+    // Non-blocking AI commentary (M6a): never delays the <1s ball broadcast
+    void generateBallCommentary(ballDto)
+      .then(async (commentary) => {
+        await prisma.ball.update({
+          where: { id: ballDto.id },
+          data: { commentary },
+        });
+        await publishMatchEvent(matchId, {
+          type: 'commentary',
+          matchId,
+          seq: ballDto.seq,
+          commentary,
+        });
+      })
+      .catch((err) => {
+        console.warn('[ai] commentary generation failed:', (err as Error).message);
+      });
+
+    // Good-to-have G2: 3-highlight AI innings summary when an innings ends
+    const inningsNowOver = updatedScorecard.legalBalls >= match.oversLimit * 6 || updatedScorecard.wickets >= 10;
+    if (inningsNowOver) {
+      const allInningsBalls = [...inningsBalls, created].map(toBallDto);
+      const factSheet = buildMatchFactSheet(match, allInningsBalls, innings);
+      void generateInningsSummary(factSheet)
+        .then((highlights) =>
+          publishMatchEvent(matchId, {
+            type: 'innings_summary',
+            matchId,
+            innings,
+            highlights,
+          })
+        )
+        .catch(() => undefined);
     }
 
     return { ball: ballDto, scorecard: updatedScorecard };

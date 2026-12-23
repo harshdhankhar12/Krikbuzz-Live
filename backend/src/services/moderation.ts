@@ -1,3 +1,5 @@
+import { classifyAbuseWithAI } from './ai';
+
 const BLOCKED_PATTERNS: RegExp[] = [
   /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|whore|slut|moron|idiot|loser)\b/i,
   /\b(f[*@$!_.-]+c*k|sh[*@$!_.-]+t|b[*@$!_.-]+tch)\b/i,
@@ -17,6 +19,10 @@ export function isAbusiveHeuristic(text: string): boolean {
 export async function moderateChatMessage(text: string): Promise<{ blocked: boolean; reason?: string }> {
   if (isAbusiveHeuristic(text)) {
     return { blocked: true, reason: 'Message contains abusive or offensive language' };
+  }
+  const aiBlocked = await classifyAbuseWithAI(text);
+  if (aiBlocked) {
+    return { blocked: true, reason: 'Message blocked by AI moderation' };
   }
   return { blocked: false };
 }
