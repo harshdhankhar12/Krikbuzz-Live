@@ -1,69 +1,164 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useState } from 'react';
+import { MessageSquare, Radio, Sparkles, Target } from 'lucide-react';
+import { TabsBar, TabItem } from '@/components/ui/tabs';
+import { AskMatchPanel } from '@/components/match/AskMatchPanel';
+import { AuthModal } from '@/components/match/AuthModal';
+import { BallFeed } from '@/components/match/BallFeed';
+import { ChatRoom } from '@/components/match/ChatRoom';
+import { PredictionCard } from '@/components/match/PredictionCard';
+import { ScoreboardTicker } from '@/components/match/ScoreboardTicker';
+import { useMatchSocket } from '@/hooks/useMatchSocket';
+import { api } from '@/lib/api';
+import { AuthUser } from '@/types';
+
+type MobileTab = 'live' | 'predict' | 'chat' | 'ask';
+
+const MOBILE_TABS: TabItem<MobileTab>[] = [
+  { value: 'live', label: 'Live', icon: <Radio className="h-3.5 w-3.5" /> },
+  { value: 'predict', label: 'Predict', icon: <Target className="h-3.5 w-3.5" /> },
+  { value: 'chat', label: 'Chat', icon: <MessageSquare className="h-3.5 w-3.5" /> },
+  { value: 'ask', label: 'Ask AI', icon: <Sparkles className="h-3.5 w-3.5" /> },
+];
+
+export default function MatchCentrePage() {
+  const matchId = 'demo';
+  const { match, scorecard, balls, chatMessages, highlights, connection, loading } =
+    useMatchSocket(matchId);
+
+  const [activeTab, setActiveTab] = useState<MobileTab>('live');
+  const [authOpen, setAuthOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [simulating, setSimulating] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedToken = localStorage.getItem('krikbuzz_token');
+      const savedUser = localStorage.getItem('krikbuzz_user');
+      if (savedToken && savedUser) {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser) as AuthUser);
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+  }, []);
+
+  function handleAuthenticated(nextToken: string, nextUser: AuthUser) {
+    setToken(nextToken);
+    setUser(nextUser);
+    localStorage.setItem('krikbuzz_token', nextToken);
+    localStorage.setItem('krikbuzz_user', JSON.stringify(nextUser));
+  }
+
+  function handleLogout() {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('krikbuzz_token');
+    localStorage.removeItem('krikbuzz_user');
+  }
+
+  async function handleSimulateBall() {
+    if (!token) return;
+    setSimulating(true);
+    try {
+      await api.simulateNextBall(matchId, token);
+    } finally {
+      setSimulating(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <div className="min-h-screen flex flex-col bg-background">
+      <ScoreboardTicker
+        match={match}
+        scorecard={scorecard}
+        recentBalls={balls}
+        connection={connection}
+        user={user}
+        onSimulateBall={handleSimulateBall}
+        simulating={simulating}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={handleLogout}
+      />
+
+      <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 pb-20 sm:px-4 md:pb-6">
+        {connection === 'offline' && (
+          <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            You are offline. Showing cached scorecard and recent deliveries — live sync will resume automatically.
+          </div>
+        )}
+
+        {/* Mobile single-column tabbed view */}
+        <div className="md:hidden space-y-3">
+          {activeTab === 'live' && <BallFeed balls={balls} highlights={highlights} loading={loading} />}
+          {activeTab === 'predict' && (
+            <PredictionCard
+              matchId={matchId}
+              match={match}
+              scorecard={scorecard}
+              user={user}
+              token={token}
+              onOpenAuth={() => setAuthOpen(true)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          )}
+          {activeTab === 'chat' && (
+            <ChatRoom
+              matchId={matchId}
+              messages={chatMessages}
+              user={user}
+              token={token}
+              onOpenAuth={() => setAuthOpen(true)}
+            />
+          )}
+          {activeTab === 'ask' && <AskMatchPanel matchId={matchId} />}
+        </div>
+
+        {/* Desktop 2-column broadcast grid */}
+        <div className="hidden md:grid md:grid-cols-12 md:gap-4">
+          <div className="md:col-span-7 space-y-4">
+            <AskMatchPanel matchId={matchId} />
+            <BallFeed balls={balls} highlights={highlights} loading={loading} />
+          </div>
+          <div className="md:col-span-5 space-y-4">
+            <PredictionCard
+              matchId={matchId}
+              match={match}
+              scorecard={scorecard}
+              user={user}
+              token={token}
+              onOpenAuth={() => setAuthOpen(true)}
+            />
+            <ChatRoom
+              matchId={matchId}
+              messages={chatMessages}
+              user={user}
+              token={token}
+              onOpenAuth={() => setAuthOpen(true)}
+            />
+          </div>
         </div>
       </main>
+
+      {/* Thumb-friendly mobile bottom navigation */}
+      <nav
+        aria-label="Match sections"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-background/95 p-2 backdrop-blur-md md:hidden"
+      >
+        <TabsBar items={MOBILE_TABS} value={activeTab} onChange={setActiveTab} />
+      </nav>
+
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onAuthenticated={handleAuthenticated}
+      />
     </div>
   );
 }
