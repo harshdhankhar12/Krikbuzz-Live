@@ -3,6 +3,7 @@ import { prisma } from '../config/db';
 import { cacheRecentBall, publishMatchEvent } from '../config/redis';
 import { BallDto } from '../types';
 import { computeScorecard } from './cricketMath';
+import { scoreOverPredictions } from './predictions';
 
 const TEAM_A_BATTERS = ['R. Sharma', 'S. Gill', 'V. Kohli', 'S. Yadav', 'H. Pandya', 'R. Jadeja', 'A. Patel'];
 const TEAM_B_BATTERS = ['T. Head', 'M. Marsh', 'S. Smith', 'G. Maxwell', 'M. Stoinis', 'T. David', 'P. Cummins'];
@@ -161,6 +162,11 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
 
     await cacheRecentBall(matchId, ballDto.seq, JSON.stringify(wsEvent));
     await publishMatchEvent(matchId, wsEvent);
+
+    const overCompleted = (created.isLegal && updatedScorecard.legalBalls % 6 === 0) || updatedScorecard.wickets >= 10;
+    if (overCompleted) {
+      await scoreOverPredictions(matchId, innings, over);
+    }
 
     return { ball: ballDto, scorecard: updatedScorecard };
   } finally {

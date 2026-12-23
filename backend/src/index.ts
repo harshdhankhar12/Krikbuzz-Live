@@ -6,6 +6,8 @@ import { initRedis } from './config/redis';
 import { healthRouter } from './routes/health';
 import { authRouter } from './routes/auth';
 import { matchesRouter } from './routes/matches';
+import { predictionsRouter } from './routes/predictions';
+import { chatRouter } from './routes/chat';
 import { attachWsHub } from './ws/hub';
 import { startDemoSimulator } from './services/simulator';
 
@@ -17,6 +19,8 @@ app.use(express.json());
 app.use('/api', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
+app.use('/api/matches', predictionsRouter);
+app.use('/api/matches', chatRouter);
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Unhandled error:', err);
