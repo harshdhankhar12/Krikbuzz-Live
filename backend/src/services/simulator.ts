@@ -205,8 +205,11 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
     // Good-to-have G2: 3-highlight AI innings summary when an innings ends
     const inningsNowOver = updatedScorecard.legalBalls >= match.oversLimit * 6 || updatedScorecard.wickets >= 10;
     if (inningsNowOver) {
-      const allInningsBalls = [...inningsBalls, created].map(toBallDto);
-      const factSheet = buildMatchFactSheet(match, allInningsBalls, innings);
+      const fullInningsBalls = await prisma.ball.findMany({
+        where: { matchId, innings },
+        orderBy: { seq: 'asc' },
+      });
+      const factSheet = buildMatchFactSheet(match, fullInningsBalls.map(toBallDto), innings);
       void generateInningsSummary(factSheet)
         .then((highlights) =>
           publishMatchEvent(matchId, {
