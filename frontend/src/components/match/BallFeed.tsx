@@ -42,7 +42,7 @@ export function BallFeed({ balls, highlights, loading }: BallFeedProps) {
             </span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-2.5">
+        <CardContent className="space-y-2.5 md:max-h-[540px] md:overflow-y-auto">
           {loading ? (
             <div className="space-y-2">
               <Skeleton className="h-14 w-full" />
