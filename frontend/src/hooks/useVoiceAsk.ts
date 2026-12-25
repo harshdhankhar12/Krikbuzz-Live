@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -15,14 +15,16 @@ interface SpeechRecognitionLike {
 
 export function useVoiceAsk(onTranscript: (text: string) => void) {
   const [listening, setListening] = useState(false);
+  const [isSupported, setIsSupported] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const isSupported =
-    typeof window !== 'undefined' &&
-    Boolean(
+  useEffect(() => {
+    const supported = Boolean(
       (window as unknown as Record<string, unknown>).SpeechRecognition ||
         (window as unknown as Record<string, unknown>).webkitSpeechRecognition
     );
+    setIsSupported(supported);
+  }, []);
 
   const toggleListening = useCallback(() => {
     if (!isSupported) return;

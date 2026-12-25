@@ -32,7 +32,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="min-h-full bg-background text-foreground flex flex-col selection:bg-primary/20">
+      <body className="min-h-full bg-background text-foreground flex flex-col selection:bg-primary/20" suppressHydrationWarning>
         {children}
       </body>
     </html>
