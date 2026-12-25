@@ -1,20 +1,24 @@
-# Architecture — Krikbuzz Live
+# Architecture - Krikbuzz Live
 
-## System Overview
+## Overview
 
-Krikbuzz Live separates the **Next.js web client (`frontend/`)** from the **Express + native `ws` real-time backend (`backend/`)** so WebSocket connections, the always-live `demo` ball simulator, and Redis Pub/Sub scaling operate independently of SSR/static asset serving.
+Krikbuzz Live is split into two independent root folders:
+- `frontend/`: A Next.js web application for fans on mobile and desktop.
+- `backend/`: An Express.js API server, native WebSocket (`ws`) hub, ball simulator, and AI integration service.
+
+Keeping them separate allows the WebSocket server and 3-second simulator loop to run continuously on a persistent Node host (Render), while the frontend can be served globally as a fast Next.js app (Vercel).
 
 ```mermaid
 flowchart LR
-    Client["Mobile / Desktop Browser\n(Next.js + shadcn/ui + PWA)"]
-    Proxy["Reverse Proxy / LB"]
-    API1["backend Instance 1\n(Express + native ws)"]
-    API2["backend Instance 2\n(Express + native ws)"]
-    Redis["Redis\n(Pub/Sub + Rate Limit + Ball Cache)"]
-    PG["PostgreSQL\n(Prisma ORM)"]
-    LLM["NanoGPT API\n(gpt-4o-mini)"]
+    Browser["Fan Browser (Mobile / Desktop)\nNext.js + shadcn/ui + PWA"]
+    Proxy["HTTPS / WSS Load Balancer"]
+    API1["Backend Instance 1\nExpress + native ws"]
+    API2["Backend Instance 2\nExpress + native ws"]
+    Redis["Redis\nPub/Sub + Rate Limit + Recent Ball Cache"]
+    PG["PostgreSQL\nPrisma ORM"]
+    LLM["NanoGPT API\nopenai/gpt-4o-mini"]
 
-    Client <-- "REST + WS /ws?matchId=demo&since=seq" --> Proxy
+    Browser <-- "REST + WS (/ws?matchId=demo&since=seq)" --> Proxy
     Proxy --> API1
     Proxy --> API2
     API1 <--> Redis
@@ -28,29 +32,37 @@ flowchart LR
 
 ## Data Model (PostgreSQL + Prisma)
 
-- **`User`**: `id`, `email` (unique), `passwordHash`, `name`, `role` (`fan` | `admin`), `createdAt`.
-- **`Match`**: `id` (`"demo"` for always-live match), `title`, `teamA`, `teamB`, `status` (`live` | `innings_break` | `completed`), `currentInnings`, `oversLimit`.
-- **`Ball`**: `id`, `matchId`, `seq`, `innings`, `over`, `ballInOver`, `isLegal`, `runs`, `extras`, `extraType` (`NONE` | `WD` | `NB`), `isWicket`, `batsman`, `bowler`, `commentary`.
-  - **Integrity:** `@@unique([matchId, seq])` guarantees monotonic ordering with zero duplicate sequence numbers.
-- **`Prediction`**: `id`, `userId`, `matchId`, `innings`, `over`, `bucket` (`0-5` | `6-10` | `11+`), `pointsAwarded`.
-  - **Integrity:** `@@unique([userId, matchId, innings, over])` prevents double predictions at the database level.
-- **`ChatMessage`**: `id`, `matchId`, `userId`, `userName`, `text`, `createdAt`.
+- **User:** Stores `id`, `email` (unique), `passwordHash`, `name`, and `role` (`fan` or `admin`).
+- **Match:** Stores `id` (`"demo"` for the always-live match), `title`, `teamA`, `teamB`, `status`, `currentInnings`, and `oversLimit`.
+- **Ball:** Stores each delivery with `matchId`, `seq`, `innings`, `over`, `ballInOver`, `isLegal`, `runs`, `extras`, `extraType` (`NONE`, `WD`, `NB`), `isWicket`, `batsman`, `bowler`, and `commentary`.
+  - A database unique constraint on `(matchId, seq)` guarantees strict ordering with no duplicate sequence numbers.
+- **Prediction:** Stores `userId`, `matchId`, `innings`, `over`, `bucket` (`0-5`, `6-10`, `11+`), and `pointsAwarded`.
+  - A unique constraint on `(userId, matchId, innings, over)` prevents duplicate predictions for the same over at the database level.
+- **ChatMessage:** Stores `matchId`, `userId`, `userName`, `text`, and `createdAt`.
 
 ---
 
-## Key Engineering Decisions & Trade-offs
+## Key Design Decisions and Trade-Offs
 
-### 1. Native `ws` over Socket.IO
-- **Decision:** Attach the lightweight `ws` library directly to Express's HTTP server at `/ws?matchId=<id>&since=<seq>`.
-- **Why:** Automated contract tests and standard WebSocket clients expect RFC 6455 frames with raw JSON (`{ "type": "ball", "seq": ... }`). Socket.IO's custom framing protocol breaks standard WS clients.
+### 1. Native `ws` Instead of Socket.IO
+- **Choice:** Attach the `ws` library directly to the Node HTTP server at `/ws?matchId=<id>&since=<seq>`.
+- **Reason:** Standard WebSocket clients and automated test suites connect using raw RFC 6455 WebSocket frames and expect plain JSON (`{ "type": "ball", "seq": 1 }`). Socket.IO wraps messages in its own protocol, which breaks standard WebSocket clients.
 
 ### 2. Gapless Reconnect Replay (`since=<seq>`)
-- **Flow:** When a fan reconnects with `?since=42`, the server buffers incoming live Pub/Sub messages for that socket, queries stored balls where `seq > 42 ORDER BY seq ASC`, sends the missed balls in order, deduplicates any buffered live events with `seq <= lastReplayedSeq`, and then flushes live events seamlessly.
+- When a client connects or reconnects with `?since=42`:
+  1. The server marks the socket as `isReplaying = true` and temporarily buffers any incoming live events in memory.
+  2. It loads all missed balls with `seq > 42` in ascending order (from the Redis recent-ball cache first, falling back to PostgreSQL if needed).
+  3. It merges the replayed balls with the temporary buffer, skipping any duplicate `seq` numbers, sends them in order, and then switches the socket to live streaming.
 
-### 3. Non-Blocking Grounded AI
-- **Commentary (`M6a`):** The ball event is broadcast to all WebSocket clients **immediately** (`< 50ms`). AI commentary runs asynchronously afterward and pushes a `type: "commentary"` update keyed by `seq`.
-- **Ask the Match (`M6b`):** The server computes deterministic aggregates (top scorers, bowling figures, overs, run rate, recent deliveries) from PostgreSQL and passes *only* that verified JSON fact sheet to the LLM (`temperature: 0`) with a strict refusal rule for out-of-scope questions.
+### 3. Non-Blocking and Grounded AI
+- **Non-Blocking Commentary:** When a ball is simulated, it is saved to PostgreSQL and broadcast over WebSockets immediately. Commentary generation runs asynchronously afterward and sends a separate `{ type: "commentary", seq, commentary }` update. To save AI credits, LLM calls only run on key events (boundaries, wickets, extras, over-end) when at least one viewer is connected; routine balls use varied broadcast templates.
+- **Preventing Hallucinations in Ask the Match:** The backend runs deterministic queries on stored deliveries to build a verified JSON fact sheet (total score, wickets, overs, run rate, top batters, top bowlers, last 6 balls). The LLM receives only this JSON at `temperature: 0` and is instructed to refuse any question that cannot be answered from those numbers.
 
-### 4. What Breaks First at 100,000 Fans?
-1. **Single-process WS fan-out & memory:** Solved by horizontally scaling `backend` instances behind a WebSocket-aware load balancer using **Redis Pub/Sub** (`G1`).
-2. **Reconnect DB storms:** If 20,000 fans drop and reconnect simultaneously with `since=<seq>`, querying PostgreSQL for every client saturates DB connections. Solved by caching the last N balls per match in a **Redis Sorted Set** (`ZRANGEBYSCORE`) so 99% of reconnects never hit PostgreSQL.
+### 4. Fan Chat Speed, Moderation, and Rate Limiting
+- **Speed:** The frontend displays sent messages immediately (optimistic UI) and promotes the confirmed server message without waiting for a page reload.
+- **Moderation and Rate Limit:** Abusive messages are rejected with HTTP `422` before consuming a rate-limit slot. Valid messages are checked against a Redis sliding window (5 messages per 10 seconds) using pipelined commands, returning HTTP `429` when exceeded.
+
+### 5. What Breaks First at 100,000 Fans?
+1. **Single-Server WebSocket Memory and Event Loop:** One Node process cannot comfortably hold 100,000 open sockets. **Solution:** Run multiple backend instances behind a WebSocket-aware load balancer, connected through Redis Pub/Sub so every instance receives every match event.
+2. **Reconnect Database Storms:** If thousands of fans drop network and reconnect at once with `?since=<seq>`, querying PostgreSQL for every reconnect would overload the database. **Solution:** Cache the latest 200 balls per match in a Redis Sorted Set (`ZADD` / `ZRANGEBYSCORE`), serving reconnect replays directly from Redis memory.
+3. **Database Write Contention on Chat:** High-volume chat inserts can slow down Postgres. **Solution:** Batch or queue chat writes asynchronously while still broadcasting messages immediately over Redis Pub/Sub.
