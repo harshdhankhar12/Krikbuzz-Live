@@ -90,7 +90,7 @@ export default function MatchCentrePage() {
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-4 pb-20 sm:px-4 md:pb-6">
         {connection === 'offline' && (
-          <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
             You are offline. Showing cached scorecard and recent deliveries — live sync will resume automatically.
           </div>
         )}

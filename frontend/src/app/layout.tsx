@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0e1318',
+  themeColor: '#f6f8fa',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -31,8 +31,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}>
-      <body className="min-h-full bg-background text-foreground flex flex-col selection:bg-primary/30">
+    <html lang="en" className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="min-h-full bg-background text-foreground flex flex-col selection:bg-primary/20">
         {children}
       </body>
     </html>

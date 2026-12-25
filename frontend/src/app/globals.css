@@ -1,6 +1,23 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  --background: #f6f8fa;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #eef2f6;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --primary: #059669;
+  --primary-foreground: #ffffff;
+  --accent: #d97706;
+  --destructive: #dc2626;
+  --ring: #059669;
+}
+
+.dark {
   --background: #0e1318;
   --foreground: #f1f5f9;
   --card: #161d24;
@@ -37,6 +54,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .tabular-nums {

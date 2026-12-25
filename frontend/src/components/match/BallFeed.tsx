@@ -57,7 +57,7 @@ export function BallFeed({ balls, highlights, loading }: BallFeedProps) {
             ordered.map((ball, idx) => (
               <div
                 key={ball.seq}
-                className="flex items-start gap-3 rounded-lg border border-border/70 bg-background/50 p-3 transition-colors"
+                className="flex items-start gap-3 rounded-lg border border-border bg-muted/35 p-3 transition-colors"
               >
                 <div className="flex flex-col items-center gap-1 shrink-0">
                   <BallPill ball={ball} animate={idx === 0} />

@@ -53,7 +53,7 @@ export function ChatRoom({ matchId, messages, user, token, onOpenAuth }: ChatRoo
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="h-72 space-y-2 overflow-y-auto rounded-lg border border-border/70 bg-background/50 p-3">
+        <div className="h-72 space-y-2 overflow-y-auto rounded-lg border border-border bg-muted/35 p-3">
           {messages.length === 0 ? (
             <p className="py-12 text-center text-xs text-muted-foreground">
               No messages yet. Start the stadium banter!

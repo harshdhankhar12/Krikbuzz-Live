@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ConnectionState } from '@/hooks/useMatchSocket';
 import { AuthUser, BallEvent, MatchSummary, Scorecard } from '@/types';
 import { BallPill } from './BallPill';
+import { ThemeToggle } from './ThemeToggle';
 
 interface ScoreboardTickerProps {
   match: MatchSummary | null;
@@ -68,6 +69,8 @@ export function ScoreboardTicker({
             {connection === 'connecting' && (
               <Badge variant="secondary">CONNECTING</Badge>
             )}
+
+            <ThemeToggle />
 
             {user ? (
               <Button variant="ghost" size="sm" onClick={onLogout} className="h-7 px-2 text-xs">

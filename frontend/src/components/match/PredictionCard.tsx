@@ -147,7 +147,7 @@ export function PredictionCard({
               {leaderboard.slice(0, 10).map((entry, idx) => (
                 <div
                   key={entry.userId}
-                  className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-border bg-muted/35 px-3 py-2 text-xs"
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="font-mono font-bold text-muted-foreground w-5">
