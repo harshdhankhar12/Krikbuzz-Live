@@ -187,11 +187,19 @@ export function useMatchSocket(matchId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
+  const appendChatMessage = (msg: ChatItem) => {
+    setChatMessages((prev) => {
+      if (prev.some((m) => m.id === msg.id)) return prev;
+      return [...prev, msg].slice(-80);
+    });
+  };
+
   return {
     match,
     scorecard,
     balls,
     chatMessages,
+    appendChatMessage,
     highlights,
     connection,
     loading,

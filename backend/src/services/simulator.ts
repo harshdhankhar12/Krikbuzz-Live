@@ -173,10 +173,11 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
     // Non-blocking AI commentary (M6a): never delays the <1s ball broadcast
     void generateBallCommentary(ballDto)
       .then(async (commentary) => {
-        await prisma.ball.update({
+        const updated = await prisma.ball.updateMany({
           where: { id: ballDto.id },
           data: { commentary },
         });
+        if (updated.count === 0) return;
         await publishMatchEvent(matchId, {
           type: 'commentary',
           matchId,

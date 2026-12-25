@@ -24,7 +24,7 @@ const MOBILE_TABS: TabItem<MobileTab>[] = [
 
 export default function MatchCentrePage() {
   const matchId = 'demo';
-  const { match, scorecard, balls, chatMessages, highlights, connection, loading } =
+  const { match, scorecard, balls, chatMessages, appendChatMessage, highlights, connection, loading } =
     useMatchSocket(matchId);
 
   const [activeTab, setActiveTab] = useState<MobileTab>('live');
@@ -112,6 +112,7 @@ export default function MatchCentrePage() {
             <ChatRoom
               matchId={matchId}
               messages={chatMessages}
+              onMessageConfirmed={appendChatMessage}
               user={user}
               token={token}
               onOpenAuth={() => setAuthOpen(true)}
@@ -138,6 +139,7 @@ export default function MatchCentrePage() {
             <ChatRoom
               matchId={matchId}
               messages={chatMessages}
+              onMessageConfirmed={appendChatMessage}
               user={user}
               token={token}
               onOpenAuth={() => setAuthOpen(true)}

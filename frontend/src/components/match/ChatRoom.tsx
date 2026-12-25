@@ -11,12 +11,13 @@ import { AuthUser, ChatItem } from '@/types';
 interface ChatRoomProps {
   matchId: string;
   messages: ChatItem[];
+  onMessageConfirmed?: (msg: ChatItem) => void;
   user: AuthUser | null;
   token: string | null;
   onOpenAuth: () => void;
 }
 
-export function ChatRoom({ matchId, messages, user, token, onOpenAuth }: ChatRoomProps) {
+export function ChatRoom({ matchId, messages, onMessageConfirmed, user, token, onOpenAuth }: ChatRoomProps) {
   const [text, setText] = useState('');
   const [pendingMsgs, setPendingMsgs] = useState<ChatItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -63,8 +64,8 @@ export function ChatRoom({ matchId, messages, user, token, onOpenAuth }: ChatRoo
     inputRef.current?.focus();
 
     try {
-      await api.sendChat(matchId, trimmed, token);
-      // Remove optimistic entry once server confirms (WS broadcast handles final display)
+      const res = await api.sendChat(matchId, trimmed, token);
+      onMessageConfirmed?.(res.message);
       setPendingMsgs((prev) => prev.filter((m) => m.id !== tempId));
     } catch (err) {
       // Roll back optimistic message and restore input if blocked (422) or rate-limited (429)
