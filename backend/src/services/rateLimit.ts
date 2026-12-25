@@ -24,15 +24,22 @@ export async function checkChatRateLimit(matchId: string, userId: string): Promi
 
   if (redisCache.status === 'ready') {
     const windowStart = now - WINDOW_MS;
-    await redisCache.zremrangebyscore(key, 0, windowStart);
-    const count = await redisCache.zcard(key);
+    const pipeline = redisCache.pipeline();
+    pipeline.zremrangebyscore(key, 0, windowStart);
+    pipeline.zcard(key);
+    const results = await pipeline.exec();
+    const count = Number(results?.[1]?.[1] ?? 0);
+
     if (count >= MAX_MESSAGES) {
       const oldest = await redisCache.zrange(key, 0, 0, 'WITHSCORES');
       const oldestTs = oldest.length >= 2 ? Number(oldest[1]) : now;
       return { allowed: false, retryAfterMs: Math.max(1, WINDOW_MS - (now - oldestTs)) };
     }
-    await redisCache.zadd(key, now, `${now}-${Math.random()}`);
-    await redisCache.pexpire(key, WINDOW_MS);
+
+    const writePipe = redisCache.pipeline();
+    writePipe.zadd(key, now, `${now}-${Math.random()}`);
+    writePipe.pexpire(key, WINDOW_MS);
+    await writePipe.exec();
     return { allowed: true, retryAfterMs: 0 };
   }
 

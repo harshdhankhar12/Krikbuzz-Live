@@ -44,8 +44,13 @@ pnpm dev
 
 ### 5. Run Tests
 ```bash
-cd backend
-pnpm test
+# Unit tests (backend)
+cd backend && pnpm test
+
+# Contract & 50-client WebSocket load tests (against running backend)
+cd tests && pnpm install
+pnpm contract
+pnpm ws-load
 ```
 
 ---
@@ -66,7 +71,7 @@ pnpm test
 - [x] **Day 3:** Over predictions (`0-5`, `6-10`, `11+`), lock & auto-scoring (`10`/`3`/`0`), live leaderboard, rate-limited (`5/10s`) & moderated (`422`) fan chat
 - [x] **Day 4:** Non-blocking AI commentary (`M6a`), grounded "Ask the Match" Q&A (`M6b`), AI chat moderation, and 3-highlight innings summary (`G2`)
 - [x] **Day 5:** Mobile-first `shadcn/ui` broadcast UI, auto-reconnect WS client, Voice "Ask the Match", PWA offline scorecard
-- [ ] **Day 6:** Cloud deployment, 50-client WS load test, full contract verification
+- [x] **Day 6:** Automated contract test suite, 50-client WS load & reconnect replay test, optimistic zero-delay chat, and submission docs
 
 ---
 

@@ -46,18 +46,18 @@ chatRouter.post('/:id/chat', requireAuth, async (req, res) => {
     return;
   }
 
+  const mod = await moderateChatMessage(parsed.data.text);
+  if (mod.blocked) {
+    res.status(422).json({ error: mod.reason ?? 'Message blocked by moderation' });
+    return;
+  }
+
   const rate = await checkChatRateLimit(matchId, req.user!.id);
   if (!rate.allowed) {
     res.status(429).json({
       error: 'Rate limit exceeded (max 5 messages per 10 seconds)',
       retryAfterMs: rate.retryAfterMs,
     });
-    return;
-  }
-
-  const mod = await moderateChatMessage(parsed.data.text);
-  if (mod.blocked) {
-    res.status(422).json({ error: mod.reason ?? 'Message blocked by moderation' });
     return;
   }
 
