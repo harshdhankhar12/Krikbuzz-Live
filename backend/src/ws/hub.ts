@@ -34,6 +34,10 @@ export function attachWsHub(server: http.Server): WebSocketServer {
       }
 
       if (event.type === 'ball') {
+        // Handle always-live demo match looping back to seq 1
+        if (event.seq === 1 && client.lastSentSeq > 1) {
+          client.lastSentSeq = 0;
+        }
         if (event.seq <= client.lastSentSeq) continue;
         client.lastSentSeq = event.seq;
       }
@@ -42,11 +46,25 @@ export function attachWsHub(server: http.Server): WebSocketServer {
     }
   });
 
+  // 25s heartbeat keeps connections alive behind cloud proxies (Render/Cloudflare)
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.ping();
+      }
+    }
+  }, 25_000);
+
+  wss.on('close', () => {
+    clearInterval(heartbeat);
+  });
+
   wss.on('connection', async (ws, req) => {
     const url = new URL(req.url ?? '/ws', 'http://localhost');
     const matchId = url.searchParams.get('matchId') || 'demo';
     const sinceParam = url.searchParams.get('since');
-    const sinceSeq = sinceParam !== null && !Number.isNaN(Number(sinceParam)) ? Number(sinceParam) : 0;
+    const parsedSince = sinceParam !== null ? Number(sinceParam) : 0;
+    const sinceSeq = Number.isFinite(parsedSince) ? Math.max(0, Math.floor(parsedSince)) : 0;
 
     const clientState: ClientState = {
       ws,

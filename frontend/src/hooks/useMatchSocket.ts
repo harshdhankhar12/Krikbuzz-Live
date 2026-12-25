@@ -123,6 +123,11 @@ export function useMatchSocket(matchId: string) {
           const event = JSON.parse(ev.data) as WsServerEvent;
 
           if (event.type === 'ball') {
+            // Reset client seq tracking when always-live demo match loops back to seq 1
+            if (event.seq === 1 && lastSeqRef.current > 1) {
+              lastSeqRef.current = 0;
+              setBalls([]);
+            }
             if (event.seq <= lastSeqRef.current) return;
             lastSeqRef.current = event.seq;
             setScorecard(event.scorecard);

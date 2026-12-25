@@ -14,8 +14,9 @@ function createRedisClient(name: string): Redis {
     lazyConnect: true,
     maxRetriesPerRequest: 2,
     retryStrategy(times) {
-      if (times > 3) return null; // Stop retrying if Redis isn't available locally
-      return Math.min(times * 200, 1000);
+      // Only stop retrying during initial startup if Redis is absent locally
+      if (!redisReady && times > 3) return null;
+      return Math.min(times * 300, 5000);
     },
   });
 
@@ -24,6 +25,14 @@ function createRedisClient(name: string): Redis {
       console.warn(`[redis:${name}] error:`, err.message);
     }
   });
+
+  if (name === 'sub') {
+    client.on('ready', () => {
+      if (redisReady) {
+        void client.psubscribe(`${CHANNEL_PREFIX}*`).catch(() => undefined);
+      }
+    });
+  }
 
   return client;
 }
@@ -48,9 +57,13 @@ export async function initRedis(): Promise<boolean> {
 
 export async function publishMatchEvent(matchId: string, event: WsServerEvent): Promise<void> {
   const payload = JSON.stringify(event);
-  if (redisReady) {
-    await redisPub.publish(`${CHANNEL_PREFIX}${matchId}`, payload);
-    return;
+  if (redisReady && redisPub.status === 'ready') {
+    try {
+      await redisPub.publish(`${CHANNEL_PREFIX}${matchId}`, payload);
+      return;
+    } catch (err) {
+      console.warn('[redis:pub] publish failed, falling back to local bus:', (err as Error).message);
+    }
   }
   localBus.emit(matchId, event);
 }

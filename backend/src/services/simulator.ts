@@ -75,13 +75,25 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
   simulationLock = true;
 
   try {
-    let match = await prisma.match.findUnique({ where: { id: matchId } });
+    let match = await prisma.match.findUnique({
+      where: { id: matchId },
+      include: {
+        balls: {
+          orderBy: { seq: 'asc' },
+          select: {
+            seq: true,
+            innings: true,
+            runs: true,
+            extras: true,
+            isLegal: true,
+            isWicket: true,
+          },
+        },
+      },
+    });
     if (!match) return null;
 
-    const existingBalls = await prisma.ball.findMany({
-      where: { matchId },
-      orderBy: { seq: 'asc' },
-    });
+    const existingBalls = match.balls;
 
     const lastBall = existingBalls[existingBalls.length - 1];
     let nextSeq = lastBall ? lastBall.seq + 1 : 1;
@@ -107,10 +119,11 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
         await prisma.ball.deleteMany({ where: { matchId: 'demo' } });
         await prisma.prediction.deleteMany({ where: { matchId: 'demo' } });
         await clearCachedBalls('demo');
-        match = await prisma.match.update({
+        const resetMatch = await prisma.match.update({
           where: { id: 'demo' },
           data: { currentInnings: 1, status: 'live' },
         });
+        match = { ...resetMatch, balls: [] };
         innings = 1;
         nextSeq = 1;
         inningsBalls = [];
@@ -162,7 +175,7 @@ export async function simulateNextBall(matchId: string): Promise<{ ball: BallDto
       scorecard: updatedScorecard,
     };
 
-    await cacheRecentBall(matchId, ballDto.seq, JSON.stringify(wsEvent));
+    void cacheRecentBall(matchId, ballDto.seq, JSON.stringify(wsEvent)).catch(() => undefined);
     await publishMatchEvent(matchId, wsEvent);
 
     const overCompleted = (created.isLegal && updatedScorecard.legalBalls % 6 === 0) || updatedScorecard.wickets >= 10;
