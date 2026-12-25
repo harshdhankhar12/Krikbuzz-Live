@@ -16,8 +16,15 @@ interface ClientState {
   lastSentSeq: number;
 }
 
+let activeWss: WebSocketServer | null = null;
+
+export function getConnectedClientCount(): number {
+  return activeWss ? activeWss.clients.size : 0;
+}
+
 export function attachWsHub(server: http.Server): WebSocketServer {
   const wss = new WebSocketServer({ server, path: '/ws' });
+  activeWss = wss;
   const clientsByMatch = new Map<string, Set<ClientState>>();
 
   subscribeAllMatchEvents((matchId, event) => {

@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { env } from '../config/env';
 import { BallDto } from '../types';
+import { getConnectedClientCount } from '../ws/hub';
 import { calculateRunRate, computeScorecard, formatOvers, Scorecard } from './cricketMath';
 
 let openaiClient: OpenAI | null = null;
@@ -144,17 +145,35 @@ export function fallbackCommentary(ball: BallDto): string {
   if (ball.extraType === 'NB') return `${overLabel} No ball! ${ball.bowler} oversteps, ${ball.runs + ball.extras} added.`;
   if (ball.runs === 6) return `${overLabel} SIX! ${ball.batsman} launches ${ball.bowler} into the stands!`;
   if (ball.runs === 4) return `${overLabel} FOUR! Crisp boundary by ${ball.batsman} off ${ball.bowler}.`;
-  if (ball.runs === 0) return `${overLabel} Dot ball, tight line from ${ball.bowler} to ${ball.batsman}.`;
-  return `${overLabel} ${ball.batsman} works ${ball.bowler} for ${ball.runs} run${ball.runs > 1 ? 's' : ''}.`;
+  if (ball.runs === 0) {
+    const dotLines = [
+      `${overLabel} Dot ball, tight line from ${ball.bowler} to ${ball.batsman}.`,
+      `${overLabel} Good length by ${ball.bowler}, ${ball.batsman} defends solidly.`,
+      `${overLabel} No run—${ball.bowler} keeps ${ball.batsman} quiet.`,
+    ];
+    return dotLines[ball.seq % dotLines.length];
+  }
+  if (ball.runs === 1) {
+    const singleLines = [
+      `${overLabel} ${ball.batsman} nudges ${ball.bowler} into the gap for a quick single.`,
+      `${overLabel} Rotates strike—${ball.batsman} takes 1 off ${ball.bowler}.`,
+    ];
+    return singleLines[ball.seq % singleLines.length];
+  }
+  return `${overLabel} ${ball.batsman} works ${ball.bowler} for ${ball.runs} runs.`;
 }
 
 /**
  * Generates one concise line of commentary strictly from the ball payload.
- * Never throws; falls back to deterministic broadcast commentary on timeout/error.
+ * Saves LLM credits by skipping API calls when 0 WS clients are watching
+ * and using varied broadcast templates on routine dots/singles.
  */
 export async function generateBallCommentary(ball: BallDto): Promise<string> {
   const client = getAiClient();
-  if (!client) return fallbackCommentary(ball);
+  const isKeyBall = ball.runs >= 4 || ball.isWicket || ball.extraType !== 'NONE' || ball.ballInOver === 6;
+  if (!client || getConnectedClientCount() === 0 || !isKeyBall) {
+    return fallbackCommentary(ball);
+  }
 
   try {
     const response = await client.chat.completions.create({
